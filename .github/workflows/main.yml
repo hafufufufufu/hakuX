@@ -1,4 +1,4 @@
-name: Build HakuX APK
+name: Build HakuX Release APK
 
 on:
   workflow_dispatch:
@@ -26,16 +26,24 @@ jobs:
           echo -e "\n24333f8a63b6825ea9c5514f83c2829b004d1fee" > "$ANDROID_HOME/licenses/android-sdk-license"
           echo -e "\n84831b9409646a918e30573bab4c9c91346d8abd" > "$ANDROID_HOME/licenses/android-sdk-preview-license"
 
-      - name: Build Debug APK
+      - name: Build & Sign Release APK
         run: |
           cd android
           sed -i '/org.gradle.java.home/d' gradle.properties || true
           chmod +x ./gradlew
-          ./gradlew assembleDebug -Dorg.gradle.java.home="$JAVA_HOME" --stacktrace
+          ./gradlew assembleRelease -Dorg.gradle.java.home="$JAVA_HOME" --stacktrace
+          cd ..
+          UNSIGNED_APK=$(find android -name "*release-unsigned.apk" | head -n 1)
+          if [ -n "$UNSIGNED_APK" ]; then
+            keytool -genkey -v -keystore release.keystore -alias hakux -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=HakuX,O=Android,C=US"
+            APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
+            "$APKSIGNER" sign --ks release.keystore --ks-pass pass:android --key-pass pass:android --out android/app/build/outputs/apk/release/hakuX-mali-release.apk "$UNSIGNED_APK"
+            rm -f "$UNSIGNED_APK"
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: hakuX-mali-apk
-          path: "**/build/outputs/apk/**/*.apk"
+          name: hakuX-mali-release-apk
+          path: "**/build/outputs/apk/release/*.apk"
           
